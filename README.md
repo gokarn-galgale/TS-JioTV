@@ -172,6 +172,32 @@ The original hex channel links, `ts_live_202.m3u8` and legacy relay aliases rema
 | A long stream stops      | Relay links expire after four hours. Reopen the channel to request a fresh link.                              |
 | Catalog shows saved data | Check the server's connection, TLS trust store, proxy settings and PHP error log.                             |
 
+## ✨ Advanced features
+
+- **Local guide cache & XMLTV EPG**: Schedules are cached in `storage/` (5 min for today, 30 min for upcoming, 6 hr for past catch-up) and exposed as a filterable XMLTV feed at `/app/epg.xml` (supports `?lang=`, `?genre=`, `?catchup=1`, `?favorites=1`, `?channels=`, `?days=1..3`, `?limit=1..100`).
+- **Server-synced My List & Watch History**: Favorites, recently watched channels, catch-up resume timestamps, and player preferences sync across devices via `/app/preferences.php`. Export/import My List JSON from the **My List** tab, or generate a personal IPTV playlist with `?favorites=1&epg=local`.
+- **Upgraded Player**: Includes quick prev/next channel buttons, a searchable channel switcher drawer (`C`), Picture-in-Picture (`P`), stream auto-renewal before the 4-hour relay expiry, saved quality/audio/mute settings, and keyboard shortcuts (`Space`/`K`, `M`, `F`, `P`, `C`, `↑`/`↓`, `←`/`→`, `R`, `?`).
+- **PWA Support**: Includes `manifest.json` and `sw.js` (caches static UI assets only; never caches streams, manifests, or auth pages).
+- **Admin Health & Cache Panel**: Unlocked **Settings** shows PHP version, extension status, storage writability, catalog/EPG cache sizes, and buttons to refresh the catalog, clear EPG cache, test upstream connectivity, or clear watch history.
+
+## 🐳 Docker & reverse proxy configs
+
+Run with Docker Compose (persists encrypted account data, cache, and sessions in named volumes):
+
+```sh
+docker compose up -d --build
+```
+
+Open `http://localhost:8080/`. Set `TSJIO_KEY` in `docker-compose.yml` for a fixed encryption key (`openssl rand -hex 32`). Example configs for **Nginx** and **Caddy** are available in [`deploy/nginx.conf.example`](deploy/nginx.conf.example) and [`deploy/Caddyfile.example`](deploy/Caddyfile.example).
+
+## 🧪 Tests
+
+Run the zero-dependency CLI test suite:
+
+```sh
+php tests/run.php
+```
+
 ## 💬 Community & support
 
 [Telegram community](https://tsneh.vercel.app/ts-tg) · [Email support](mailto:techiesneh@protonmail.com) · [Report an issue](https://github.com/mitthu786/TS-JioTV/issues) · [Star history](https://www.star-history.com/#mitthu786/TS-JioTV&Date)

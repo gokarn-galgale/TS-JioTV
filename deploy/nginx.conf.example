@@ -1,0 +1,42 @@
+# Example Nginx site configuration for TS-JioTV ReBorn
+# Replace root and fastcgi_pass socket to match your PHP-FPM installation.
+
+server {
+    listen 80;
+    server_name localhost tv.home;
+    root /var/www/TS-JioTV;
+    index index.php;
+
+    autoindex off;
+
+    # Block dotfiles, sensitive extensions, and internal directories
+    location ~* (^|/)\.|(\.(ini|jtv|zip|log|lock|bak|env)$) {
+        deny all;
+        return 403;
+    }
+    location ~* ^/(tests?|deploy|storage|app/(Core|Views|assets/data))/ {
+        deny all;
+        return 403;
+    }
+
+    # Clean routes
+    rewrite ^/app/watch/([0-9]+)/?$ /app/play.php?id=$1 last;
+    rewrite ^/app/channel/([0-9]+)/?$ /app/details.php?id=$1 last;
+    rewrite ^/app/guide/([0-9]+)/(0|-[1-7])/?$ /app/catchup/cp.php?id=$1&day=$2 last;
+    rewrite ^/app/replay/([0-9]+)/([a-zA-Z0-9_-]+)/([0-9T]+)/([0-9T]+)/?$ /app/catchup/cplay.php?id=$1&srno=$2&begin=$3&end=$4 last;
+    rewrite ^/app/live/([0-9]+)\.m3u8$ /app/live.php?id=$1 last;
+    rewrite ^/app/playlist\.m3u$ /app/playlist.php last;
+    rewrite ^/app/epg\.xml$ /app/epg.php last;
+    rewrite ^/app/(details|play|live|stream|playlist|settings|channels|epg|preferences)$ /app/$1.php last;
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    location ~ \.php$ {
+        include snippets/fastcgi-php.conf;
+        fastcgi_pass unix:/run/php/php8.3-fpm.sock;
+        fastcgi_param TSJIO_REWRITE 1;
+        fastcgi_buffering off;
+    }
+}

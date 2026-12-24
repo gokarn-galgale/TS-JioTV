@@ -1,0 +1,41 @@
+# Example Caddyfile for TS-JioTV ReBorn
+# Replace root and php_fastcgi socket to match your PHP-FPM installation.
+
+tv.home {
+    root * /var/www/TS-JioTV
+    encode gzip
+
+    # Block dotfiles, sensitive extensions, and internal directories
+    @blocked {
+        path_regexp (?i)(^|/)\.|\.(ini|jtv|zip|log|lock|bak|env)$
+        path /storage/* /tests/* /deploy/* /app/Core/* /app/Views/* /app/assets/data/*
+    }
+    respond @blocked 403
+
+    # Clean routes
+    @watch path_regexp watch ^/app/watch/([0-9]+)/?$
+    rewrite @watch /app/play.php?id={re.watch.1}
+
+    @channel path_regexp channel ^/app/channel/([0-9]+)/?$
+    rewrite @channel /app/details.php?id={re.channel.1}
+
+    @guide path_regexp guide ^/app/guide/([0-9]+)/(0|-[1-7])/?$
+    rewrite @guide /app/catchup/cp.php?id={re.guide.1}&day={re.guide.2}
+
+    @replay path_regexp replay ^/app/replay/([0-9]+)/([a-zA-Z0-9_-]+)/([0-9T]+)/([0-9T]+)/?$
+    rewrite @replay /app/catchup/cplay.php?id={re.replay.1}&srno={re.replay.2}&begin={re.replay.3}&end={re.replay.4}&{query}
+
+    @live path_regexp live ^/app/live/([0-9]+)\.m3u8$
+    rewrite @live /app/live.php?id={re.live.1}&{query}
+
+    rewrite /app/playlist.m3u /app/playlist.php
+    rewrite /app/epg.xml /app/epg.php
+
+    @cleanphp path_regexp cleanphp ^/app/(details|play|live|stream|playlist|settings|channels|epg|preferences)$
+    rewrite @cleanphp /app/{re.cleanphp.1}.php
+
+    php_fastcgi unix//run/php/php8.3-fpm.sock {
+        env TSJIO_REWRITE 1
+    }
+    file_server
+}

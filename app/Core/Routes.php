@@ -21,6 +21,16 @@ function playlistUrl(): string
     return routeUrl('playlist.m3u', 'playlist.php');
 }
 
+function epgUrl(): string
+{
+    return routeUrl('epg.xml', 'epg.php');
+}
+
+function preferencesUrl(): string
+{
+    return appUrl('preferences.php');
+}
+
 function watchUrl(string $id): string
 {
     return routeUrl("watch/$id", "play.php?id=$id");

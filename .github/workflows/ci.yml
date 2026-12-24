@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    name: PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php: ['8.1', '8.2', '8.3']
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: curl, openssl, dom, xml, json, ctype, session
+          coverage: none
+
+      - name: Lint PHP files
+        run: find . -name '*.php' -not -path './storage/*' -print0 | xargs -0 -n1 php -l
+
+      - name: Check JS syntax
+        run: find app/assets/js sw.js -name '*.js' -print0 | xargs -0 -n1 node --check
+
+      - name: Validate manifest.json
+        run: jq empty manifest.json
+
+      - name: Run test suite
+        run: php tests/run.php

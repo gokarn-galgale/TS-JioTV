@@ -1,0 +1,32 @@
+{
+  "name": "TS-JioTV · ReBorn",
+  "short_name": "TS-JioTV",
+  "description": "Live TV, seven-day catch-up, XMLTV EPG and M3U playlists on your own PHP server.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#090b11",
+  "theme_color": "#090b11",
+  "icons": [
+    {
+      "src": "app/assets/images/mark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Live TV",
+      "url": "./?view=live"
+    },
+    {
+      "name": "Catch-up TV",
+      "url": "./?view=catchup"
+    },
+    {
+      "name": "My List",
+      "url": "./?view=saved"
+    }
+  ]
+}

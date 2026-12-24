@@ -25,14 +25,50 @@ all('dialog').forEach((dialog) =>
     }),
 );
 
+const csrfToken = document.body.dataset.csrf || '';
+
+async function prefsApi(payload) {
+    try {
+        const response = await fetch(root + 'app/preferences.php', {
+            method: payload ? 'POST' : 'GET',
+            headers: payload
+                ? { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken }
+                : {},
+            body: payload ? JSON.stringify(payload) : undefined,
+            cache: 'no-store',
+        });
+        if (!response.ok) return null;
+        return await response.json();
+    } catch {
+        return null;
+    }
+}
+
 find('#playlist').addEventListener('change', () => {
     const input = find('#playlistUrl');
     const url = new URL(input.defaultValue);
-    if (find('#playlistScope').value) url.searchParams.set('catchup', '1');
+    const scope = find('#playlistScope').value;
+    if (scope === 'catchup' || scope === '1') url.searchParams.set('catchup', '1');
+    if (scope === 'favorites') url.searchParams.set('favorites', '1');
     if (find('#playlistGroup').value) url.searchParams.set('group', 'lang');
+    if (find('#playlistEpg')?.value === 'local') url.searchParams.set('epg', 'local');
     input.value = url.href;
     find('#playlist a[download]').href = url.href;
+    const epgLink = find('#epgLink');
+    if (epgLink) {
+        const epg = new URL(epgLink.getAttribute('href'), location.href);
+        epg.search = '';
+        if (scope === 'catchup') epg.searchParams.set('catchup', '1');
+        if (scope === 'favorites') epg.searchParams.set('favorites', '1');
+        epgLink.href = epg.href;
+    }
 });
+
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register(root + 'sw.js', { scope: root }).catch(() => {});
+    });
+}
 
 find('#copy').onclick = async (event) => {
     const button = event.currentTarget;

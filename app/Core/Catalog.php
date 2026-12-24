@@ -34,21 +34,21 @@ function channelRows(array $rows): array
     return array_values($channels);
 }
 
-function catalog(): array
+function catalog(bool $forceRefresh = false): array
 {
     static $result;
-    if ($result !== null) {
+    if ($result !== null && !$forceRefresh) {
         return $result;
     }
     $path = STORAGE . '/' . CATALOG_CACHE . '.php';
     $cached = json_decode(readStored(CATALOG_CACHE), true);
-    if ($cached && filemtime($path) > time() - CATALOG_TTL) {
+    if (!$forceRefresh && $cached && is_file($path) && filemtime($path) > time() - CATALOG_TTL) {
         return $result = [$cached, false];
     }
-    return $result = locked(CATALOG_CACHE, static function () use ($path, $cached) {
+    return $result = locked(CATALOG_CACHE, static function () use ($path, $cached, $forceRefresh) {
         // Another request may have refreshed the shared file while we waited.
         clearstatcache(true, $path);
-        if (is_file($path) && filemtime($path) > time() - CATALOG_TTL) {
+        if (!$forceRefresh && is_file($path) && filemtime($path) > time() - CATALOG_TTL) {
             $updated = json_decode(readStored(CATALOG_CACHE), true);
             if ($updated) {
                 return [$updated, false];
@@ -98,9 +98,86 @@ function recommendedChannels(array $channels, array $current, int $limit = 6): a
     return array_column(array_slice($ranked, 0, $limit), 'item');
 }
 
-function guide(string $id, int $offset): array
+function guideCacheTtl(int $offset): int
 {
-    [$status, $body] = requestUpstream(guideUrl($id, $offset), ['User-Agent: okhttp/4.12.13'], null, 7);
-    $result = json_decode($body, true);
-    return $status === 200 && is_array($result) ? $result : [];
+    if ($offset < 0) {
+        return 21600; // Past catch-up schedules rarely change (6h)
+    }
+    if ($offset > 0) {
+        return 1800; // Future schedules (30m)
+    }
+    return 300; // Today's live guide (5m)
+}
+
+function guideCacheName(string $id, int $offset): string
+{
+    $safeId = preg_replace('/[^0-9]/', '', $id);
+    $tag = $offset < 0 ? 'm' . abs($offset) : (string)$offset;
+    return "guide_{$safeId}_{$tag}";
+}
+
+function guide(string $id, int $offset, bool $allowFetch = true): array
+{
+    if (!preg_match('/^\d{1,10}$/D', $id) || $offset < -7 || $offset > 7) {
+        return [];
+    }
+    $name = guideCacheName($id, $offset);
+    $path = STORAGE . "/$name.php";
+    $ttl = guideCacheTtl($offset);
+    $cached = null;
+    if (is_file($path)) {
+        $raw = readStored($name);
+        $decoded = json_decode($raw, true);
+        if (is_array($decoded)) {
+            $cached = $decoded;
+            if (filemtime($path) > time() - $ttl || !$allowFetch) {
+                return $cached;
+            }
+        }
+    }
+    if (!$allowFetch) {
+        return [];
+    }
+    return locked($name, static function () use ($id, $offset, $name, $path, $ttl, $cached) {
+        clearstatcache(true, $path);
+        if (is_file($path) && filemtime($path) > time() - $ttl) {
+            $fresh = json_decode(readStored($name), true);
+            if (is_array($fresh)) {
+                return $fresh;
+            }
+        }
+        [$status, $body] = requestUpstream(guideUrl($id, $offset), ['User-Agent: okhttp/4.12.13'], null, 7);
+        $result = json_decode($body, true);
+        if ($status === 200 && is_array($result)) {
+            storeValue($name, json_encode($result, JSON_THROW_ON_ERROR));
+            return $result;
+        }
+        return $cached ?? [];
+    });
+}
+
+function guideCacheStats(): array
+{
+    $files = glob(STORAGE . '/guide_*.php') ?: [];
+    $bytes = 0;
+    foreach ($files as $file) {
+        $bytes += filesize($file) ?: 0;
+    }
+    $epgFiles = glob(STORAGE . '/epg_*.php') ?: [];
+    foreach ($epgFiles as $file) {
+        $bytes += filesize($file) ?: 0;
+    }
+    return ['count' => count($files) + count($epgFiles), 'bytes' => $bytes];
+}
+
+function clearGuideCache(): int
+{
+    $removed = 0;
+    foreach (array_merge(glob(STORAGE . '/guide_*.php') ?: [], glob(STORAGE . '/guide_*.lock') ?: [],
+        glob(STORAGE . '/epg_*.php') ?: [], glob(STORAGE . '/epg_*.lock') ?: []) as $file) {
+        if (is_file($file) && @unlink($file)) {
+            $removed++;
+        }
+    }
+    return $removed;
 }

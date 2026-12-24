@@ -54,6 +54,27 @@ require __DIR__ . '/header.php';
                 <p>Locks automatically 15 minutes after unlocking. To change the password, edit <code>lock_password</code> in <code>config.ini</code>.</p>
                 <?php if (lockPassword() === '1234'): ?><p class="warning">The default password is active. Change it before sharing this server.</p><?php endif ?>
             </section>
+            <?php if (!empty($health)): ?>
+            <section>
+                <h2><?= icon('filter') ?>Server health &amp; cache</h2>
+                <div class="health-list">
+                    <div class="health-row"><span>PHP version</span><span class="health-ok"><?= e($health['php']) ?></span></div>
+                    <div class="health-row"><span>Extensions</span><span class="<?= $health['missingExts'] ? 'health-warn' : 'health-ok' ?>"><?= $health['missingExts'] ? 'Missing: ' . e(implode(', ', $health['missingExts'])) : 'All OK' ?></span></div>
+                    <div class="health-row"><span>Storage directory</span><span class="<?= $health['storageWritable'] ? 'health-ok' : 'health-warn' ?>"><?= $health['storageWritable'] ? 'Writable' : 'Read-only' ?></span></div>
+                    <div class="health-row"><span>Encryption key</span><span><?= e($health['keySource']) ?></span></div>
+                    <div class="health-row"><span>Channel catalog</span><span><?= number_format($health['catalogCount']) ?> channels<?= $health['catalogAge'] !== null ? ' · ' . (int)floor($health['catalogAge'] / 60) . 'm old' : '' ?></span></div>
+                    <div class="health-row"><span>Guide / EPG cache</span><span><?= $health['guideCount'] ?> files · <?= number_format($health['guideBytes'] / 1024, 1) ?> KB</span></div>
+                    <div class="health-row"><span>Synced library</span><span><?= $health['favoritesCount'] ?> favorites · <?= $health['historyCount'] ?> recent</span></div>
+                </div>
+                <form method="post" class="actions">
+                    <input type="hidden" name="csrf" value="<?= $csrf ?>">
+                    <button class="button secondary" name="action" value="refresh_catalog">Refresh catalog</button>
+                    <button class="button secondary" name="action" value="clear_epg">Clear EPG cache</button>
+                    <button class="button secondary" name="action" value="check_upstream">Test upstream</button>
+                    <button class="link" name="action" value="clear_history">Clear history</button>
+                </form>
+            </section>
+            <?php endif ?>
         </div>
         <form method="post">
             <input type="hidden" name="csrf" value="<?= $csrf ?>">

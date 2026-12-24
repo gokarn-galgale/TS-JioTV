@@ -1563,3 +1563,80 @@ dialog .link {
         font-size: 32px;
     }
 }
+.recent-shelf {
+    margin-top: clamp(22px, 2.8vw, 38px);
+}
+.recent-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 14px;
+    margin-top: 14px;
+}
+.recent-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 14px 16px;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    background: var(--panel);
+}
+.recent-card:hover {
+    border-color: var(--accent);
+    transform: translateY(-2px);
+}
+.recent-badge {
+    align-self: flex-start;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #ff374d24;
+    color: #ff7584;
+}
+.recent-card strong {
+    font-size: 15px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.recent-card small {
+    color: var(--muted);
+    font-size: 12px;
+}
+.recent-card progress {
+    width: 100%;
+    height: 4px;
+    accent-color: var(--accent);
+    margin-top: 4px;
+}
+.list-tools {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+.health-list {
+    display: grid;
+    gap: 8px;
+    margin: 14px 0;
+}
+.health-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--line);
+    font-size: 14px;
+}
+.health-row span:first-child {
+    color: var(--muted);
+}
+.health-ok {
+    color: #4ade80;
+    font-weight: 700;
+}
+.health-warn {
+    color: #fbbf24;
+    font-weight: 700;
+}

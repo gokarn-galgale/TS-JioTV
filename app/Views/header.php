@@ -17,6 +17,7 @@ $assets = appUrl('assets/');
     <meta name="theme-color" content="#090b11">
     <title><?= e($title) ?> · JioTV+</title>
     <link rel="icon" href="<?= $assets ?>images/mark.svg">
+    <link rel="manifest" href="<?= $home ?>manifest.json">
     <link rel="preload" as="font" type="font/woff2" href="<?= $assets ?>vendor/manrope.woff2" crossorigin>
     <link rel="stylesheet" href="<?= $assets ?>css/app.css">
     <?php if ($page === 'watch'): ?>
@@ -25,7 +26,7 @@ $assets = appUrl('assets/');
     <?php endif ?>
     <script src="<?= $assets ?>js/app.js" defer></script>
 </head>
-<body data-root="<?= e($home) ?>" data-routes="<?= cleanRoutes() ? 'clean' : 'php' ?>" class="<?= e($page) ?>">
+<body data-root="<?= e($home) ?>" data-routes="<?= cleanRoutes() ? 'clean' : 'php' ?>" data-csrf="<?= e($csrf) ?>" class="<?= e($page) ?>">
 <header class="top"><div class="wrap bar">
     <a class="brand" href="<?= $home ?>" aria-label="JioTV Plus home"><img width="38" height="38" src="<?= $assets ?>images/mark.svg" alt="">JioTV<span>+</span></a>
     <nav aria-label="Browse">
@@ -50,11 +51,13 @@ $assets = appUrl('assets/');
     <button class="round dismiss" aria-label="Close"><?= icon('close') ?></button>
     <h2>M3U playlist</h2>
     <p>Paste this URL into your IPTV player. Use the server’s LAN address for other devices on a trusted network.</p>
-    <label>Include<select id="playlistScope"><option value="">All channels</option><option value="1">Channels with catch-up</option></select></label>
+    <label>Include<select id="playlistScope"><option value="">All channels</option><option value="catchup">Channels with catch-up</option><option value="favorites">My List only</option></select></label>
     <label>Group by<select id="playlistGroup"><option value="">Genre</option><option value="lang">Language</option></select></label>
+    <label>Program guide (EPG)<select id="playlistEpg"><option value="">External XMLTV feed</option><option value="local">Built-in server EPG (/epg.xml)</option></select></label>
     <label for="playlistUrl">Playlist URL</label>
     <input id="playlistUrl" readonly value="<?= e(origin() . playlistUrl()) ?>">
     <div class="actions"><button class="button primary" id="copy">Copy URL</button><a class="button secondary" download="TS-JioTV.m3u" href="<?= playlistUrl() ?>">Download</a></div>
+    <a class="link" id="epgLink" href="<?= e(epgUrl()) ?>" target="_blank" rel="noopener">Open built-in XMLTV EPG</a>
 </dialog>
 <?php if ($page === 'settings' && $unlocked && $viewer): ?>
 <?php foreach (['logout' => ['Sign out', 'This signs out all devices using this server.', 'logout'], 'refresh' => ['Refresh session', 'Request a new session token from JioTV.', 'refreshLogin']] as $id => [$label,$description,$route]): ?>

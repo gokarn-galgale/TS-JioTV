@@ -14,9 +14,92 @@
     font-weight: 700;
 }
 .guide-link {
-    margin-left: auto;
     min-height: 40px;
     flex-shrink: 0;
+}
+.player-head-actions {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+.player-head-actions .round {
+    width: 38px;
+    height: 38px;
+    font-weight: 800;
+}
+#toggleFavorite[aria-pressed='true'] svg {
+    fill: var(--accent);
+    color: var(--accent);
+}
+.player-quick {
+    display: flex;
+    gap: 8px;
+}
+.player-quick .button {
+    padding: 0 14px;
+    min-height: 38px;
+    font-size: 13px;
+}
+.channel-switcher {
+    width: min(560px, 94vw);
+    max-height: 82vh;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+.channel-switcher:not([open]) {
+    display: none;
+}
+.switcher-list {
+    overflow-y: auto;
+    display: grid;
+    gap: 8px;
+    max-height: 55vh;
+}
+.switcher-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--bg);
+}
+.switcher-item:hover,
+.switcher-item.current {
+    border-color: var(--accent);
+}
+.switcher-item small {
+    color: var(--muted);
+    white-space: nowrap;
+}
+.shortcuts-list {
+    display: grid;
+    gap: 10px;
+    margin: 16px 0 0;
+}
+.shortcuts-list > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--line);
+}
+.shortcuts-list dd {
+    margin: 0;
+    color: var(--muted);
+}
+.shortcuts-list kbd {
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 2px 7px;
+    font-size: 12px;
+    font-weight: 700;
 }
 .guide-link:hover, .replay-live:hover {
     color: white;

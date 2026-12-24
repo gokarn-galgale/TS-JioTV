@@ -9,12 +9,14 @@ function m3uText(string $text): string
 function playlistEntries(array $channels, string $base, bool $pretty, array $filters): Generator
 {
     $seen = [];
+    $favoriteLookup = !empty($filters['favorites']) ? array_flip($filters['favoriteIds'] ?? []) : null;
     foreach ($channels as $channel) {
         $id = (string)($channel['id'] ?? '');
         $name = m3uText($channel['name'] ?? '');
         $genre = m3uText($channel['genre'] ?? '') ?: 'Other';
         $lang = m3uText($channel['lang'] ?? '') ?: 'Other';
         if (!preg_match('/^\d{1,10}$/D', $id) || isset($seen[$id]) || $name === ''
+            || ($favoriteLookup !== null && !isset($favoriteLookup[$id]))
             || ($filters['lang'] !== '' && strcasecmp($filters['lang'], $lang) !== 0)
             || ($filters['genre'] !== '' && strcasecmp($filters['genre'], $genre) !== 0)
             || ($filters['catchup'] && !$channel['catchup'])) {

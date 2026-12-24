@@ -5,7 +5,7 @@ Options -Indexes
 <IfModule mod_rewrite.c>
     RewriteEngine On
     RewriteRule ^ - [E=TSJIO_REWRITE:1]
-    RewriteRule ^(?:\.|test/|tests/|storage/|app/(?:Core|Views|assets/data)/) - [F,NC]
+    RewriteRule ^(?:\.|test/|tests/|deploy/|storage/|app/(?:Core|Views|assets/data)/) - [F,NC]
     RewriteCond %{REQUEST_FILENAME}.php -f
     RewriteRule ^([a-zA-Z0-9_-]+)$ $1.php [L]
 </IfModule>

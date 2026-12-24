@@ -41,9 +41,20 @@ require ROOT . '/app/Views/header.php';
             <button class="round" id="rotation" aria-label="Pause banners"><?= icon('pause') . icon('play') ?></button>
         </div>
     </section>
+    <section id="recentSection" class="wrap recent-shelf" aria-labelledby="recentHeading" hidden>
+        <div class="section-head">
+            <h2 id="recentHeading">Recently watched</h2>
+            <button class="link" id="clearHistory" type="button">Clear history</button>
+        </div>
+        <div id="recentGrid" class="recent-grid"></div>
+    </section>
     <section class="wrap catalog" aria-labelledby="heading">
         <div class="section-head">
             <h2 id="heading">Live Channels</h2><span id="count" aria-live="polite"></span>
+            <div id="listTools" class="list-tools" hidden>
+                <button class="picker" id="exportList" type="button"><span>Export JSON</span></button>
+                <label class="picker"><span>Import JSON</span><input type="file" id="importList" accept="application/json,.json" hidden></label>
+            </div>
             <label class="picker language"><?= icon('globe') ?><span>All languages</span><?= icon('down') ?>
                 <select aria-label="Language" id="lang"><option value="">All languages</option></select>
             </label>

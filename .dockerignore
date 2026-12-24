@@ -1,0 +1,9 @@
+.git
+.github
+config.local.ini
+storage/*
+!storage/.gitkeep
+tests
+deploy
+docs
+README.md
