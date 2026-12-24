@@ -4,15 +4,31 @@ declare(strict_types=1);
 // Guard data even on PHP hosts which ignore .htaccess.
 const FILE_GUARD = "<?php exit; ?>\n";
 
+function ensureStorageDir(): void
+{
+    if (!is_dir(STORAGE) && !@mkdir(STORAGE, 0700, true) && !is_dir(STORAGE)) {
+        throw new RuntimeException('Cannot create storage directory');
+    }
+    if (!is_writable(STORAGE)) {
+        throw new RuntimeException('Storage directory is not writable');
+    }
+}
+
 function locked(string $name, callable $work)
 {
-    $lock = fopen(STORAGE . "/$name.lock", 'c');
-    if (!$lock || !flock($lock, LOCK_EX)) {
+    ensureStorageDir();
+    $lock = @fopen(STORAGE . "/$name.lock", 'c');
+    if (!$lock) {
         throw new RuntimeException('Cannot lock storage');
     }
+    // Android FUSE/sdcardfs (KSWEB) may refuse flock(); continue rather than crashing.
+    $didLock = @flock($lock, LOCK_EX);
     try {
         return $work();
     } finally {
+        if ($didLock) {
+            @flock($lock, LOCK_UN);
+        }
         fclose($lock);
     }
 }
@@ -23,7 +39,7 @@ function readStored(string $name): string
     if (!is_file($path)) {
         return '';
     }
-    $value = file_get_contents($path);
+    $value = @file_get_contents($path);
     if (!is_string($value) || !str_starts_with($value, FILE_GUARD)) {
         throw new RuntimeException('Invalid storage');
     }
@@ -32,14 +48,29 @@ function readStored(string $name): string
 
 function storeValue(string $name, string $data): void
 {
+    ensureStorageDir();
+    $dest = STORAGE . "/$name.php";
     $tmp = STORAGE . '/' . bin2hex(random_bytes(12)) . '.php';
     $value = FILE_GUARD . $data;
-    if (file_put_contents($tmp, $value, LOCK_EX) !== strlen($value)
-        || !rename($tmp, STORAGE . "/$name.php")) {
+    $written = @file_put_contents($tmp, $value, LOCK_EX);
+    if ($written !== strlen($value)) {
+        $written = @file_put_contents($tmp, $value);
+    }
+    if ($written !== strlen($value)) {
         if (is_file($tmp)) {
-            unlink($tmp);
+            @unlink($tmp);
         }
         throw new RuntimeException('Cannot write storage');
+    }
+    if (!@rename($tmp, $dest)) {
+        @unlink($dest);
+        if (!@rename($tmp, $dest)) {
+            $fallback = @file_put_contents($dest, $value);
+            @unlink($tmp);
+            if ($fallback !== strlen($value)) {
+                throw new RuntimeException('Cannot write storage');
+            }
+        }
     }
 }
 

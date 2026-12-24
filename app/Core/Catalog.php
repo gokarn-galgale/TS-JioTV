@@ -56,7 +56,8 @@ function catalog(bool $forceRefresh = false): array
         }
         [$status, $body] = requestUpstream(M3U_FEED, [], null, 6);
         $rows = $status === 200 ? json_decode($body, true) : null;
-        $fresh = is_array($rows) && array_is_list($rows) ? channelRows($rows) : [];
+        $isList = is_array($rows) && (function_exists('array_is_list') ? array_is_list($rows) : ($rows === [] || array_keys($rows) === range(0, count($rows) - 1)));
+        $fresh = $isList ? channelRows($rows) : [];
         if ($fresh) {
             storeValue(CATALOG_CACHE, json_encode($fresh, JSON_THROW_ON_ERROR));
             return [$fresh, false];

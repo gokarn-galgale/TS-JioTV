@@ -16,8 +16,28 @@ function fail(int $status, string $message): void
 
 set_exception_handler(static function (Throwable $error): void {
     // URLs and upstream body text may contain credentials.
-    error_log(sprintf('JioTV %s at %s:%d', get_class($error), basename($error->getFile()), $error->getLine()));
-    fail(500, 'Unable to complete this request. Check the server log and storage permissions.');
+    $location = sprintf('%s at %s:%d', get_class($error), basename($error->getFile()), $error->getLine());
+    error_log('JioTV ' . $location);
+    $safeMessages = [
+        'Cannot create storage directory',
+        'Storage directory is not writable',
+        'Cannot lock storage',
+        'Cannot write storage',
+        'Invalid storage',
+        'Invalid storage key',
+        'Cannot protect data',
+        'Session storage unavailable',
+        'Invalid settings section',
+        'Invalid configuration flag',
+    ];
+    $msg = $error->getMessage();
+    if (in_array($msg, $safeMessages, true)) {
+        fail(500, "Unable to complete this request: $msg ($location). Check storage permissions in KSWEB or set TSJIO_STORAGE / TSJIO_SESSIONS.");
+    }
+    if (str_contains($msg, 'undefined function')) {
+        fail(500, "Unable to complete this request: missing PHP function/extension ($location). Enable curl, openssl, dom, json, ctype, and session on PHP 8.1+.");
+    }
+    fail(500, "Unable to complete this request ($location). Check the server log and storage permissions.");
 });
 
 require_once __DIR__ . '/Config.php';
@@ -118,12 +138,34 @@ function startSession(): void
     if (session_status() === PHP_SESSION_ACTIVE) {
         return;
     }
-    if (getenv('TSJIO_SESSIONS')) {
-        session_save_path(getenv('TSJIO_SESSIONS'));
+    $custom = getenv('TSJIO_SESSIONS');
+    if ($custom) {
+        if (!is_dir($custom)) {
+            @mkdir($custom, 0700, true);
+        }
+        session_save_path($custom);
+    } else {
+        $savePath = session_save_path();
+        if (str_contains($savePath, ';')) {
+            $parts = explode(';', $savePath);
+            $savePath = end($parts);
+        }
+        if ($savePath === '' || !is_dir($savePath) || !is_writable($savePath)) {
+            $candidates = [
+                STORAGE . '/sessions',
+                rtrim(sys_get_temp_dir(), '/\\') . '/tsjiotv-sessions-' . substr(hash('sha256', ROOT), 0, 10),
+            ];
+            foreach ($candidates as $dir) {
+                if ((is_dir($dir) || @mkdir($dir, 0700, true)) && is_writable($dir)) {
+                    session_save_path($dir);
+                    break;
+                }
+            }
+        }
     }
     session_name('TSJIO' . substr(hash('sha256', ROOT), 0, 10));
     session_set_cookie_params(['httponly' => true, 'secure' => https(), 'samesite' => 'Lax', 'path' => basePath()]);
-    if (!session_start(['use_strict_mode' => 1, 'use_only_cookies' => 1])) {
+    if (!@session_start(['use_strict_mode' => 1, 'use_only_cookies' => 1])) {
         throw new RuntimeException('Session storage unavailable');
     }
     $_SESSION['csrf'] ??= bin2hex(random_bytes(32));

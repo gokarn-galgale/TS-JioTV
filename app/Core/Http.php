@@ -18,6 +18,10 @@ function requestUpstream(string $url, array $headers = [], ?string $body = null,
     if (!str_starts_with($url, 'https://') || preg_match('/[\r\n\x00]/', implode('', $headers))) {
         throw new InvalidArgumentException('Invalid upstream request');
     }
+    if (!function_exists('curl_init')) {
+        error_log('JioTV missing PHP curl extension');
+        return [0, '', []];
+    }
     $responseHeaders = [];
     $curl = curl_init($url);
     curl_setopt_array($curl, [
