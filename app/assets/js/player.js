@@ -136,7 +136,7 @@ function savePlayerPrefs() {
     prefsApi({ action: 'save_player', player: playerPrefs });
 }
 
-function unavailable(status, reason, message) {
+function unavailable(status, reason, message, stageName = '') {
     const denied = reason === '3012';
     const messages = {
         401: 'Your JioTV session has expired. Sign in again to continue.',
@@ -145,14 +145,17 @@ function unavailable(status, reason, message) {
         429: 'Too many playback requests. Please wait before trying again.',
         502: 'The server could not load the stream from JioTV.',
     };
+    const suffix = stageName || (reason && reason !== '3012' ? `code ${reason}` : '')
+        ? ` [${[stageName, reason && reason !== '3012' ? `code ${reason}` : ''].filter(Boolean).join(', ')}]`
+        : '';
     statusLine.textContent = denied
         ? 'JioTV found no eligible plan for this channel (3012). Check access in the official JioTV app using the same number.'
-        : messages[status] || message || 'Playback failed. Check your connection and try again.';
+        : (message || messages[status] || 'Playback failed. Check your connection and try again.') + suffix;
     stage.hidden = true;
     find('.player-controls').classList.add('playback-error');
     format.parentElement.hidden = quality.parentElement.hidden = audio.parentElement.hidden = true;
     if (pipBtn) pipBtn.hidden = true;
-    find('#account-link').hidden = !denied && status !== 401;
+    find('#account-link').hidden = !denied && status !== 401 && status !== 403;
     find('#account-link').textContent = denied ? 'Switch account' : 'Sign in again';
     find('#browse-link').hidden = false;
     find('#retry').hidden = false;
@@ -180,7 +183,14 @@ async function fetchSources() {
     endpoint.searchParams.set('format', 'player');
     const response = await fetch(endpoint, { cache: 'no-store' });
     if (!response.ok) {
-        return { error: true, status: response.status, reason: response.headers.get('X-JioTV-Error') };
+        const message = (await response.text().catch(() => '')).trim().slice(0, 180);
+        return {
+            error: true,
+            status: response.status,
+            reason: response.headers.get('X-JioTV-Error'),
+            stageName: response.headers.get('X-JioTV-Stage') || '',
+            message,
+        };
     }
     return { error: false, data: await response.json() };
 }
@@ -199,7 +209,7 @@ async function refreshStreamSources(notice = 'Refreshing stream link…') {
                 setTimeout(() => refreshStreamSources('Reconnecting…'), 2500 * autoRetries);
                 return;
             }
-            unavailable(res.status, res.reason);
+            unavailable(res.status, res.reason, res.message, res.stageName);
             return;
         }
         autoRetries = 0;
@@ -255,8 +265,10 @@ async function useFallback() {
                 refreshStreamSources('Stream token expired. Refreshing…');
                 return;
             }
+            const stageHeader = data.networkDetails?.getResponseHeader?.('X-JioTV-Stage') || '';
+            const detailMsg = typeof data.response?.text === 'string' && data.response.text.length < 180 ? data.response.text.trim() : '';
             removePlayer();
-            unavailable(data.response?.code || data.networkDetails?.status);
+            unavailable(data.response?.code || data.networkDetails?.status, null, detailMsg, stageHeader);
         });
         fallback.on(Hls.Events.MANIFEST_PARSED, () => {
             quality.replaceChildren(new Option('Auto', '-1'));
@@ -471,7 +483,7 @@ async function startPlayer() {
     try {
         const res = await fetchSources();
         if (res.error) {
-            unavailable(res.status, res.reason);
+            unavailable(res.status, res.reason, res.message, res.stageName);
             return;
         }
         sources = res.data;

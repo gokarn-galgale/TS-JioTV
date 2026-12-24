@@ -110,12 +110,14 @@ function serveResource(string $url, string $kind, array $context, array $account
     if (!in_array($kind, ['master','dash'], true) && $cookie !== '') {
         $headers[] = 'Cookie: ' . $cookie;
     }
+    $srno = (string)($context['srno'] ?? '250918144000');
     if (!str_starts_with($kind, 'dash') && ($context['sony'] || $kind === 'key'
-        || ($kind === 'segment' && !$context['bpk']) || ($context['catchup'] && $kind === 'master'))) {
-        $headers = mediaHeaders($account, $cookie, $context['id'], $context['sony'], $context['catchup']);
+        || ($kind === 'segment' && !$context['bpk'])
+        || ($context['catchup'] && in_array($kind, ['master', 'playlist', 'segment'], true)))) {
+        $headers = mediaHeaders($account, $cookie, $context['id'], $context['sony'], $context['catchup'], $srno);
     }
     if ($context['catchup'] && !$context['sony'] && !$context['bpk'] && $kind === 'playlist'
-        && !str_contains($url, '__hdnea') && $cookie !== '') {
+        && !preg_match('/(?:__)?hdn(?:ea|tl)/i', $url) && $cookie !== '') {
         $url .= (str_contains($url, '?') ? '&' : '?') . $cookie;
     }
     if (!$playlist && isset($_SERVER['HTTP_RANGE'])) {
@@ -127,12 +129,14 @@ function serveResource(string $url, string $kind, array $context, array $account
     }
     [$status, $body, $response] = requestUpstream($url, $headers, null, 20);
     if (!in_array($status, [200,206], true)) {
-        fail(in_array($status, [401,403,404,416,429], true) ? $status : 502, 'Media request failed.');
+        header('X-JioTV-Stage: cdn-' . $kind);
+        error_log(sprintf('JioTV CDN %s failed: http=%d catchup=%d', $kind, $status, (int)$context['catchup']));
+        fail(in_array($status, [401,403,404,416,429], true) ? $status : 502, "Media request failed ($kind: HTTP $status).");
     }
     if ($playlist) {
         // Scope each CDN cookie to this playlist, including rotated variant cookies.
         foreach ($response['set-cookie'] ?? [] as $line) {
-            if (preg_match('/^(__hdnea[^=]*=[^;]+)/i', $line, $m)) {
+            if (preg_match('/^((?:__)?hdn(?:ea|tl)[^=]*=[^;]+)/i', $line, $m)) {
                 $context['cookie'] = $m[1];
             }
         }
@@ -166,6 +170,7 @@ function relayTicket(): void
     $data = unseal(query('ticket', 24576), ticketPurpose($account));
     $ticket = json_decode($data ?? '', true);
     if (!$ticket || $ticket['expires'] < time()) {
+        header('X-JioTV-Stage: ticket');
         fail(403, 'Invalid or expired media link.');
     }
     $url = $ticket['url'];

@@ -55,6 +55,7 @@ function playbackResult(int $status, string $body): array
         return [NO_ELIGIBLE_PLAN, null, null];
     }
     if ($status !== 200 || $code !== 200) {
+        error_log(sprintf('JioTV geturl failed: http=%d code=%d', $status, $code));
         return [$status === 200 ? $code : $status, null, null];
     }
     return [200, $response['result'] ?? null, widevineSource($response['mpd'] ?? null)];
@@ -80,17 +81,21 @@ function playbackRequest(array $fields, array $auth): array
     return playbackResult($status, $body);
 }
 
-function mediaHeaders(array $auth, string $cookie, string $id, bool $sony, bool $catchup): array
+function mediaHeaders(array $auth, string $cookie, string $id, bool $sony, bool $catchup, string $srno = '250918144000'): array
 {
     $user = $auth['sessionAttributes']['user'] ?? [];
     $crm = $user['subscriberId'] ?? '';
     $headers = [
-        PLAYER_AGENT, 'Cookie: ' . $cookie, 'appkey: NzNiMDhlYcQyNjJm',
+        PLAYER_AGENT,
+        'appkey: NzNiMDhlYzQyNjJm',
         "channel_id: $id", "channelid: $id", "crmid: $crm", "subscriberId: $crm",
-        'deviceId: ' . $auth['deviceId'], 'devicetype: phone', 'srno: 250918144000',
+        'deviceId: ' . $auth['deviceId'], 'devicetype: phone', 'srno: ' . ($srno ?: '250918144000'),
         'ssotoken: ' . $auth['ssoToken'], 'uniqueId: ' . ($user['unique'] ?? ''),
         'usergroup: tvYR7NSNn7rymo3F', 'versionCode: 452',
     ];
+    if ($cookie !== '') {
+        $headers[] = 'Cookie: ' . $cookie;
+    }
     if (!$catchup || $sony) {
         $headers[] = 'accesstoken: ' . $auth['authToken'];
         $headers[] = 'Origin: ' . JIO_PLAYER_ORIGIN;
@@ -107,26 +112,35 @@ function mediaHeaders(array $auth, string $cookie, string $id, bool $sony, bool 
 function playChannel(bool $catchup): void
 {
     $fields = playbackFields($catchup);
+    $srno = (string)($fields['srno'] ?? '250918144000');
     $account = requireAccount();
     [$code, $url, $widevine] = playbackRequest($fields, $account);
+    $accountPath = STORAGE . '/account.php';
+    $accountAge = is_file($accountPath) ? (time() - (@filemtime($accountPath) ?: time())) : 0;
     // One retry only, without a recursive HTTP request back into PHP.
-    if ($code !== 200 && $code !== NO_ELIGIBLE_PLAN && ($code === 401
+    if ($code !== 200 && $code !== NO_ELIGIBLE_PLAN && (in_array($code, [401, 403], true)
         || (tokenExpiry($account) ?: PHP_INT_MAX) <= time()
-        || filemtime(STORAGE . '/account.php') < time() - 7000) && refreshAccount($account)) {
+        || $accountAge > 7000) && refreshAccount($account)) {
         $account = requireAccount();
         [$code, $url, $widevine] = playbackRequest($fields, $account);
     }
     if ($code === NO_ELIGIBLE_PLAN) {
         header('X-JioTV-Error: ' . NO_ELIGIBLE_PLAN);
+        header('X-JioTV-Stage: geturl');
         fail(403, 'JioTV: No eligible plans found for this channel (3012).');
     }
     $forPlayer = query('format') === 'player';
     $hasHls = is_string($url) && mediaUrlAllowed($url)
         && !str_ends_with(strtolower((string)parse_url($url, PHP_URL_PATH)), '.mpd');
     if ($code !== 200 || (!$hasHls && (!$forPlayer || !$widevine))) {
-        fail(in_array($code, [401,403,404,429], true) ? $code : 502, 'The channel is unavailable.');
+        header('X-JioTV-Stage: geturl');
+        header('X-JioTV-Error: ' . $code);
+        $msg = $code === 403
+            ? ($catchup ? 'JioTV declined catch-up access (HTTP 403). The show may not be available for replay or your session needs re-login.' : 'JioTV declined access to this channel (HTTP 403).')
+            : 'The channel is unavailable.';
+        fail(in_array($code, [401,403,404,429], true) ? $code : 502, $msg);
     }
-    $context = $hasHls ? streamContext($url, $fields['channel_id'], $catchup) : null;
+    $context = $hasHls ? streamContext($url, $fields['channel_id'], $catchup, $srno) : null;
     if ($forPlayer) {
         header('Content-Type: application/json; charset=utf-8');
         header('Cache-Control: private, no-store');
@@ -136,7 +150,7 @@ function playChannel(bool $catchup): void
         }
         if ($widevine) {
             $manifest = $widevine['file'];
-            $dashContext = streamContext($manifest, $fields['channel_id'], $catchup);
+            $dashContext = streamContext($manifest, $fields['channel_id'], $catchup, $srno);
             $widevine['file'] = mediaLink($manifest, 'dash', $dashContext, $account);
         }
         echo json_encode(compact('hls', 'widevine'), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
@@ -145,13 +159,13 @@ function playChannel(bool $catchup): void
     serveResource($url, 'master', $context, $account);
 }
 
-function streamContext(string $url, string $id, bool $catchup): array
+function streamContext(string $url, string $id, bool $catchup, string $srno = '250918144000'): array
 {
     $cookie = parse_url($url, PHP_URL_QUERY) ?: '';
-    if (preg_match('/(?:^|&)(__hdnea[^&]*)/', $cookie, $match)) {
+    if (preg_match('/(?:^|&)((?:__)?hdn(?:ea|tl)[^&]*)/i', $cookie, $match)) {
         $cookie = $match[1];
     }
     $sony = str_contains($url, '/HLS/');
     $bpk = str_contains($url, 'bpk-tv/');
-    return compact('id', 'cookie', 'sony', 'catchup', 'bpk');
+    return compact('id', 'cookie', 'sony', 'catchup', 'bpk', 'srno');
 }
